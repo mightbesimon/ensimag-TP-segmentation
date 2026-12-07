@@ -185,18 +185,23 @@ experiment_output/
     training_curve_ep20_s22.png
     predict_grid_ep20_s22.png
     predict_metrics_ep20_s22.csv
+    train_order_s22.csv                # epoch, batch, image -- the ACTUAL per-epoch training
+                                        # order (train_loader reshuffles every epoch), appended
+                                        # to as new epochs are (re)trained, never overwritten.
+                                        # this is what actually answers "what was in the batch
+                                        # at epoch 21" -- train_images.txt below is just the
+                                        # fixed split, not the per-epoch order
   HourGlass_ft32_d4/ ...   UNet_ft24_d2/ ...
   <timestamp>/                          # one directory per experiment.py invocation
     config.json                        # the full effective config used (post CLI overrides)
     manifest.json                      # which model hashes this run compared
     status.json                        # this run's own pipeline progress (training ->
                                         # plotting -> reporting -> complete)
-    train_images.txt  test_images.txt  # the full seeded split, written once -- every model
-                                        # in this run sees these same two sets, every epoch
-                                        # (shuffle only reorders train within an epoch, it
-                                        # never drops/swaps images), so this is the complete
-                                        # answer to "what images could this epoch's loss
-                                        # even be reacting to", not just a per-epoch snapshot
+    train_images.txt  test_images.txt  # the full seeded split, written once -- the SET of
+                                        # images never changes epoch to epoch (every model
+                                        # sees the same two full sets every time), only
+                                        # train's order does -- see each model's own
+                                        # train_order_s<seed>.csv for that
     training_curves.png  generalization_gap.png  final_metrics_bar.png
     loss_distribution_over_epochs.png  qualitative_grid.png  overlay_grid.png
     summary_table.png  summary.csv

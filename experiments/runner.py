@@ -3,6 +3,7 @@
 #   resume:  train (whatever's left) -> eval -> plot -> report
 # (train/eval are interleaved per target epoch: see _train_and_eval below)
 
+import csv
 import json
 import os
 from datetime import datetime
@@ -126,8 +127,11 @@ class ExperimentRunner:
 			else:
 				if trainer is None:
 					trainer = TrainingManager(run.model, data.train_loader, data.test_loader, self.device, self.cfg.lr)
-				run.cumulative_time += trainer.train(target - run.current_epoch, run.history, label=run.run_spec.short_label)
+				start_epoch = run.current_epoch
+				elapsed, epoch_batches = trainer.train(target - run.current_epoch, run.history, label=run.run_spec.short_label)
+				run.cumulative_time += elapsed
 				run.current_epoch = target
+				self._save_train_order(run.model_dir, seed, start_epoch, epoch_batches)
 				self.checkpoint_mgr.save(run.model, run.run_spec, run.model_hash, target, run.cumulative_time, run.history, seed)
 				results = grid_plotter.render_grid(run.model, data.eval_images, run.model_dir, run.current_epoch, seed, f'{run.run_spec.short_label} - epoch {run.current_epoch} (seed {seed})')
 				grid_plotter.render_training_curve(run.history, run.model_dir, run.current_epoch, seed, run.run_spec.short_label)
@@ -143,6 +147,23 @@ class ExperimentRunner:
 		run.history['bottleneck_shape'] = getattr(run.model, 'bottleneck_shape', None)
 		with open(os.path.join(run.model_dir, f'history_s{seed}.json'), 'w') as f:
 			json.dump(run.history, f, indent='\t')
+
+	@staticmethod
+	def _save_train_order(model_dir, seed, start_epoch, epoch_batches):
+		# appended to, never overwritten: a resumed/later invocation only
+		# ever adds rows for epochs it actually (re)trains, so earlier
+		# epochs' recorded order from a prior invocation is untouched
+		path = os.path.join(model_dir, f'train_order_s{seed}.csv')
+		write_header = not os.path.exists(path)
+		with open(path, 'a', newline='') as f:
+			writer = csv.writer(f)
+			if write_header:
+				writer.writerow(['epoch', 'batch', 'image'])
+			for i, batches in enumerate(epoch_batches):
+				epoch = start_epoch + i + 1
+				for batch_idx, paths in enumerate(batches):
+					for image_path in paths:
+						writer.writerow([epoch, batch_idx, image_path])
 
 	@staticmethod
 	def _plot_comparison(run_dir, all_results, data, device, loss_fn):

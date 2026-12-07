@@ -67,7 +67,11 @@ class DataManager:
 			transforms.Resize((config.INPUT_IMAGE_HEIGHT, config.INPUT_IMAGE_WIDTH)),
 			transforms.ToTensor(),
 		])
-		train_ds = SegmentationDataset(imagePaths=self.train_images, maskPaths=self._train_masks, transforms=tfms)
+		# return_paths on train only: shuffle=True means its batch order is
+		# genuinely different every epoch and worth tracing (e.g. a loss
+		# spike traced back to which images landed in which batch); test's
+		# order is shuffle=False and already fully known from test_images.txt
+		train_ds = SegmentationDataset(imagePaths=self.train_images, maskPaths=self._train_masks, transforms=tfms, return_paths=True)
 		test_ds = SegmentationDataset(imagePaths=self.test_images, maskPaths=self._test_masks, transforms=tfms)
 
 		self._train_loader = DataLoader(train_ds,

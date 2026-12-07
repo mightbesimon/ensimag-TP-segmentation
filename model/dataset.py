@@ -3,12 +3,15 @@ from torch.utils.data import Dataset
 import cv2
 
 class SegmentationDataset(Dataset):
-	def __init__(self, imagePaths, maskPaths, transforms):
+	def __init__(self, imagePaths, maskPaths, transforms, return_paths=False):
 		# store the image and mask filepaths, and augmentation
 		# transforms
 		self.imagePaths = imagePaths
 		self.maskPaths = maskPaths
 		self.transforms = transforms
+		# off by default: train.py/predict.py expect a plain (image, mask)
+		# pair and are unaffected unless they opt in
+		self.return_paths = return_paths
 
 	def __len__(self):
 		# return the number of total samples contained in the dataset
@@ -30,5 +33,8 @@ class SegmentationDataset(Dataset):
 			image = self.transforms(image)
 			mask = self.transforms(mask)
 
-		# return a tuple of the image and its mask
+		# return a tuple of the image and its mask (plus the source image
+		# path, for callers that asked for it)
+		if self.return_paths:
+			return (image, mask, imagePath)
 		return (image, mask)

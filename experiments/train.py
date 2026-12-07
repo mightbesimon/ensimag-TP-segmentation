@@ -118,13 +118,21 @@ class TrainingManager:
 		return hashlib.sha256(repr(signature).encode('utf-8')).hexdigest()[:8]
 
 	def train(self, epochs, history, label=''):
+		# epoch_batches: one entry per epoch trained *this call*, each a list
+		# of batches (each batch a list of image paths, in the order they
+		# were actually fed to the model that epoch) -- lets a loss spike at
+		# a specific epoch be traced back to exactly which images were in
+		# which batch, which a static once-per-run split list can't show
+		# since train_loader reshuffles every epoch
 		start_time = time.time()
+		epoch_batches = []
 		for _ in tqdm(range(epochs), desc=label):
 			self.model.train()
 			total_train_loss = 0
 			total_test_loss = 0
+			batches = []
 
-			for (x, y) in self.train_loader:
+			for (x, y, paths) in self.train_loader:
 				(x, y) = (x.to(self.device), y.to(self.device))
 
 				pred = self.model(x)
@@ -135,6 +143,9 @@ class TrainingManager:
 				self.opt.step()
 
 				total_train_loss += loss
+				batches.append(list(paths))
+
+			epoch_batches.append(batches)
 
 			with torch.no_grad():
 				self.model.eval()
@@ -148,4 +159,4 @@ class TrainingManager:
 			history['train_loss'].append(float(avg_train_loss.cpu().detach().numpy()))
 			history['test_loss'].append(float(avg_test_loss.cpu().detach().numpy()))
 
-		return time.time() - start_time
+		return time.time() - start_time, epoch_batches
